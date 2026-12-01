@@ -41,6 +41,22 @@ async function loadStatus() {
   }
 }
 
+// Keep the visitor-facing answer clean when the model appends inline
+// Markdown source links such as: ([savetherhino.org](https://example.org/...)).
+// The separately-rendered WEB SOURCES section remains available below.
+function cleanInlineSourceLinks(answer) {
+  if (typeof answer !== "string") return "";
+
+  return answer
+    .replace(/\s*\(\s*\[[^\]]+\]\(https?:\/\/[^)\s]+(?:\s+["'][^"']*["'])?\)\s*\)/gi, "")
+    .replace(/\s*\[[^\]]+\]\(https?:\/\/[^)\s]+(?:\s+["'][^"']*["'])?\)/gi, "")
+    .replace(/\s*\(?https?:\/\/[^\s)]+\)?/gi, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([,.;!?])/g, "$1")
+    .trim();
+}
+
 function addMessage(role, content, meta = "", citations = []) {
   const row = document.createElement("div");
   row.className = `message-row ${role === "user" ? "user-row" : "assistant-row"}`;
@@ -57,7 +73,7 @@ function addMessage(role, content, meta = "", citations = []) {
   speaker.textContent = role === "user" ? "YOU" : "RHINO EXPLORER";
   const bubble = document.createElement("div");
   bubble.className = `bubble ${role === "user" ? "user-bubble" : "assistant-bubble"}`;
-  bubble.textContent = content;
+  bubble.textContent = role === "assistant" ? cleanInlineSourceLinks(content) : content;
   body.append(speaker, bubble);
   if (role === "assistant" && Array.isArray(citations) && citations.length) {
     const sources = document.createElement("div");
@@ -154,10 +170,11 @@ async function sendQuestion(question) {
       : payload.mode === "gpt"
         ? "AI-generated · Check with exhibit staff for animal-specific details."
         : "Offline demo answer · Not a live internet search.";
-    addMessage("assistant", payload.answer, meta, payload.citations || []);
-    conversation.push({ role: "assistant", content: payload.answer });
+    const cleanAnswer = cleanInlineSourceLinks(payload.answer);
+    addMessage("assistant", cleanAnswer, meta, payload.citations || []);
+    conversation.push({ role: "assistant", content: cleanAnswer });
     conversation = conversation.slice(-10);
-    speak(payload.answer);
+    speak(cleanAnswer);
   } catch (error) {
     removeTyping();
     addMessage("assistant", error.message || "I couldn't connect just now. Please try again.", "Please ask an exhibit staff member for help.");
