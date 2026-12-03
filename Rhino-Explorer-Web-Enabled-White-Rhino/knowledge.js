@@ -114,19 +114,40 @@ export const outOfScopeAnswer = "I'm only able to answer questions about white r
 const directRhinoMention = /\b(?:white\s+(?:(?:southern|northern)\s+)?rhinos?|(?:(?:southern|northern)\s+)?white\s+rhinos?|rhinos?|rhinoceros(?:es)?)\b/i;
 const whiteRhinoTopicWords = /\b(?:diet|habitat|lifespan|life span|weight|weigh|height|size|horns?|mud|wallow(?:ing)?|graze|grazing|grass|poaching|conservation|population|subspecies|keratin|enrichment|animal care|rhino care)\b/i;
 const followUpReference = /\b(?:it|they|them|their|its|he|she|this animal|that animal|this one|that one)\b/i;
+// The assistant is installed at a white-rhino exhibit, so short first-turn
+// questions such as "What do they eat?" should inherit that exhibit context.
+// Require an animal-related action, trait, or body/biology term so generic
+// pronoun questions about unrelated subjects are not accidentally accepted.
+const implicitExhibitAnimalIntent = /\b(?:eat|eats|eating|food|diet|drink|drinks|drinking|sleep|sleeps|sleeping|live|lives|living|lifespan|life span|run|runs|running|swim|swims|swimming|walk|walks|graze|grazing|weigh|weight|grow|grows|growth|born|birth|pregnant|pregnancy|calf|calves|baby|babies|mate|mating|reproduce|reproduction|communicate|communication|hear|hearing|see|vision|smell|scent|horn|horns|mouth|mouths|teeth|skin|ears|eyes|tail|tails|protect|defend|defense|dangerous|aggressive|friendly|social|group|alone|territory|territorial|mud|wallow|wallowing|cool|survive|predator|predators|threat|threatened|extinct|endangered|species|habitat|grass|grasses|Africa|savanna|grassland|big|large|tall|heavy|fast|slow|strong|behavior|behaviour|activity|activities|known for|called)\b/i;
+const implicitExhibitQuestionStart = /^(?:what|where|when|why|how|who|which|do|does|did|can|could|are|is|will|would|should|have|has)\b/i;
 const clearlyUnrelatedTopic = /\b(?:football|basketball|soccer|baseball|hockey|tennis|nfl|nba|mlb|homework|algebra|geometry|calculus|weather|forecast|politics|president|election|stocks?|crypto(?:currency)?|bitcoin|recipe|cook(?:ing)?|restaurant|movies?|films?|actors?|singers?|songs?|lyrics|video games?|gaming|capital of|programming|computer code)\b/i;
 const otherAnimalOrRhinoSpecies = /\b(?:black|javan|sumatran|indian|greater[- ]one[- ]horned)\s+rhinos?\b|\b(?:elephants?|lions?|giraffes?|zebras?|hippos?|hippopotamuses|crocodiles?|cheetahs?|leopards?|tigers?|bears?|wolves?|foxes?|horses?|cows?|dogs?|cats?|sharks?|whales?|dolphins?)\b/i;
 
 /**
- * Strict topic gate shared by Demo Mode and live GPT mode.
- * A follow-up may omit the words "white rhino" only when the recent
- * conversation already established that topic and the question clearly
- * refers back to it or uses a white-rhino-specific topic term.
+ * Topic gate shared by Demo Mode and live GPT mode.
+ * This app is specifically deployed at a white-rhino exhibit, so the exhibit
+ * itself establishes the subject from the first turn. Visitors do not need to
+ * repeat "white rhino" in every question. Pronoun questions such as "What do
+ * they eat?" are accepted when they contain a recognizable animal/biology
+ * intent. Explicitly unrelated subjects and other species are still rejected.
  */
 export function isWhiteRhinoQuestion(question, priorMessages = []) {
   const text = String(question || "").trim();
   if (!text || clearlyUnrelatedTopic.test(text) || otherAnimalOrRhinoSpecies.test(text)) return false;
   if (directRhinoMention.test(text)) return true;
+
+  // At a dedicated white-rhino exhibit, first-turn pronouns refer to the
+  // exhibit animal unless the visitor names a different or unrelated topic.
+  // If the immediately preceding visitor message explicitly switched to a
+  // different animal, do not silently reinterpret that subject as a rhino.
+  const recentOtherAnimalContext = priorMessages
+    .filter((message) => message?.role === "user" && typeof message.content === "string")
+    .slice(-3)
+    .some((message) => otherAnimalOrRhinoSpecies.test(message.content));
+
+  if (!recentOtherAnimalContext && followUpReference.test(text) && implicitExhibitQuestionStart.test(text) && implicitExhibitAnimalIntent.test(text)) {
+    return true;
+  }
 
   const recentRhinoContext = priorMessages
     .filter((message) => message?.role === "user" && typeof message.content === "string")
