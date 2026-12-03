@@ -32,6 +32,7 @@ const model = process.env.OPENAI_MODEL || "gpt-6-luna";
 const apiKey = process.env.OPENAI_API_KEY?.trim() || "";
 const hasApiKey = apiKey.length > 0;
 const rateBuckets = new Map();
+console.log("RHINO_EXPLORER_BUILD=original-ui-auth-diagnostics-2026-11-24");
 console.log(`Rhino Explorer starting. OpenAI API key configured: ${hasApiKey ? "yes" : "no"}. Model: ${hasApiKey ? model : "demo mode"}.`);
 
 const systemInstructions = `You are Rhino Explorer, a friendly educational assistant whose only subject is the white rhinoceros (Ceratotherium simum).
@@ -46,8 +47,8 @@ STRICT TOPIC BOUNDARY — MOST IMPORTANT
 - You may answer questions ONLY when they are about white rhinoceroses (white rhinos), including their biology, evolution, origins, historic and current range, native habitat, diet, digestion, anatomy, horns, senses, behavior, communication, social structure, reproduction, life cycle, ecology, predators, conservation, threats, scientific research, and general managed-care and enrichment principles.
 - Do not answer questions about black rhinos, other rhino species, other animals, or unrelated subjects.
 - If a question is outside the white-rhino topic, respond with this exact sentence and nothing else: "I'm only able to answer questions about white rhinoceroses (white rhinos). Please ask me something about white rhino habitat, diet, behavior, biology, horns, enrichment, animal care, or conservation."
-- Do not answer an unrelated question even if it appears in the same conversation as an earlier white-rhino question.
-- A short follow-up such as "What do they eat?" is allowed only when the recent conversation clearly establishes that "they" means white rhinos.
+- Do not answer an unrelated question even if it appears in the same conversation as an earlier white-rhino question. Clear unrelated topics and explicitly named other species remain out of scope.
+- This assistant is installed at a white-rhino exhibit. Treat the exhibit's white rhinos as the subject from the very first visitor message. Visitors may naturally ask "What do they eat?", "Do they sleep standing up?", "How long do they live?", "Can they swim?", or "Why do they wallow?" without repeating "white rhino". Interpret ordinary pronouns such as they, them, their, it, and its as referring to white rhinos when the question is about animal biology, behavior, habitat, diet, or care and no different subject is named.
 - If a visitor asks about a different rhino species, use the same out-of-scope response.
 
 LIVE INTERNET RESEARCH — REQUIRED FOR EVERY IN-SCOPE QUESTION
